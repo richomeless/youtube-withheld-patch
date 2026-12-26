@@ -33,7 +33,9 @@ jobs:
       # The wrapper jar is binary and cannot be uploaded through the GitHub
       # connector, so regenerate the wrapper here before semantic-release.
       - name: Generate Gradle wrapper
-        run: gradle wrapper --gradle-version 9.9.1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          run: gradle wrapper --gradle-version 9.9.1
 
       - name: Setup Node.js
         uses: actions/setup-node@v7
