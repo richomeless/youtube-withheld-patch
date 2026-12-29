@@ -27,13 +27,13 @@ private val COMPATIBILITY_YOUTUBE = Compatibility(
         "3d7a1223019aa39d9ea0e3436ab7c0896bfb4fb679f4de5fe7c23f326c8f994a",
     ),
     targets = listOf(
+        // version = null: compatible with every YouTube version, so Morphe
+        // keeps the patch listed instead of excluding it when YouTube
+        // updates. The hook matches by Cronet superclass and constructor
+        // shape, not by version; if a future build breaks that shape,
+        // patching fails loudly instead of silently doing nothing.
         AppTarget(
-            version = "21.50.524",
-            minSdk = 29,
-            isExperimental = true,
-        ),
-        AppTarget(
-            version = "21.35.448",
+            version = null,
             minSdk = 29,
         ),
     ),
