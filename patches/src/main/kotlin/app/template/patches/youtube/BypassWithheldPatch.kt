@@ -149,7 +149,7 @@ val bypassWithheldPatch = patch(
 
         // Register our non-exported settings activity without touching GoogleApiActivity,
         // so we do not conflict with official Morphe patches.
-        var manifestPackage = COMPATIBILITY_YOUTUBE.packageName
+        var manifestPackage: String = COMPATIBILITY_YOUTUBE.packageName ?: "com.google.android.youtube"
         var appClassDescriptor: String? = null
         resourceXml("AndroidManifest.xml").use { manifest ->
             manifest.root.attribute("package")?.takeIf { it.isNotBlank() }?.let {
@@ -205,7 +205,7 @@ val bypassWithheldPatch = patch(
 
     finalize {
         // Read the final manifest package here so clones / renamed packages work automatically.
-        var targetPackage = COMPATIBILITY_YOUTUBE.packageName
+        var targetPackage: String = COMPATIBILITY_YOUTUBE.packageName ?: "com.google.android.youtube"
         resourceXml("AndroidManifest.xml").use { manifest ->
             manifest.root.attribute("package")?.takeIf { it.isNotBlank() }?.let {
                 targetPackage = it
