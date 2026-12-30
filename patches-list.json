@@ -1,10 +1,10 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "1.0.0",
+  "version": "1.0.1-dev.1",
   "patches": [
     {
       "name": "Bypass country withheld restrictions",
-      "description": "Routes YouTube Innertube API requests through your own relay (for example a Cloudflare Worker you deploy yourself) so channels and videos withheld in your country open. Streaming and images stay direct. Leave the relay URL empty to disable; no relay is bundled, for your privacy.",
+      "description": "Routes YouTube Innertube API requests through your own relay (for example a Cloudflare Worker you deploy yourself) so channels and videos withheld in your country open. Adds a settings entry inside YouTube Settings to toggle the relay, change the URL, keep offline downloads direct, and restart YouTube. Streaming and images stay direct. Leave the relay URL empty to disable; no relay is bundled, for your privacy.",
       "default": false,
       "category": null,
       "compatiblePackages": [
@@ -34,7 +34,7 @@
         {
           "key": "apiRelayUrl",
           "title": "Serverless API relay URL (no VPN)",
-          "description": "HTTPS relay URL (e.g. your own Cloudflare Worker) that forwards Innertube API requests from another country. Keep it private. Leave empty to disable.",
+          "description": "Optional HTTPS relay URL (e.g. your own Cloudflare Worker) baked in as the initial default. You can enable/disable or change it anytime inside YouTube Settings. Keep it private. Leave empty to disable by default.",
           "required": false,
           "type": "kotlin.String",
           "default": "",

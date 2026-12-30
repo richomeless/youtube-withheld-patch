@@ -1,3 +1,10 @@
+## [1.0.1-dev.1](https://github.com/richomeless/youtube-withheld-patch/compare/v1.0.0...v1.0.1-dev.1) (2026-12-30)
+
+### 🐛 Bug Fixes
+
+* **YouTube:** add in-app settings, restart button, and offline download bypass ([b7dc01f](https://github.com/richomeless/youtube-withheld-patch/commit/b7dc01f7e5fe957d9ec822dc7ad4fb856ca0b883))
+* **YouTube:** make manifestPackage and targetPackage non-null ([308160c](https://github.com/richomeless/youtube-withheld-patch/commit/308160c0110917e72628a4020d31bf3c33c3e7a1))
+
 ## 1.0.0 (2026-12-29)
 
 ### 🐛 Bug Fixes
