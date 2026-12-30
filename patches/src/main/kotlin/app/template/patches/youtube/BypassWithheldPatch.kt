@@ -5,15 +5,25 @@ import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.patch.AppTarget
 import app.morphe.patcher.patch.ApkFileType
 import app.morphe.patcher.patch.Compatibility
+import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.bytecodePatch
+import app.morphe.patcher.patch.classDefByOrNull
 import app.morphe.patcher.patch.classDefForEach
 import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
+import app.morphe.patcher.patch.resourceXml
+import app.morphe.patcher.patch.resourceXmlOrNull
 import app.morphe.patcher.patch.stringOption
 import app.morphe.patcher.util.returnEarly
 
 private const val EXTENSION_CLASS =
     "Lapp/template/extension/ytwithheld/WithheldRelay;"
+
+private const val SETTINGS_ACTIVITY_CLASS =
+    "app.template.extension.ytwithheld.WithheldSettingsActivity"
+
+private const val SETTINGS_PREF_KEY = "yt_withheld_settings"
+private const val SETTINGS_CATEGORY_KEY = "yt_withheld_settings_category"
 
 private val COMPATIBILITY_YOUTUBE = Compatibility(
     name = "YouTube",
@@ -62,13 +72,25 @@ private val withheldExtensionPatch = bytecodePatch {
     extendWith("extensions/extension.mpe")
 }
 
+private fun resolveApplicationDescriptor(packageName: String, rawAppName: String?): String? {
+    val name = rawAppName?.trim().orEmpty()
+    if (name.isEmpty()) return null
+    val fullName = when {
+        name.startsWith(".") -> packageName + name
+        !name.contains(".") -> "$packageName.$name"
+        else -> name
+    }
+    return "L${fullName.replace('.', '/')};"
+}
+
 @Suppress("unused")
 val bypassWithheldPatch = patch(
     name = "Bypass country withheld restrictions",
     description = "Routes YouTube Innertube API requests through your own relay " +
         "(for example a Cloudflare Worker you deploy yourself) so channels and videos " +
-        "withheld in your country open. Streaming and images stay direct. " +
-        "Leave the relay URL empty to disable; no relay is bundled, for your privacy.",
+        "withheld in your country open. Adds a settings entry inside YouTube Settings " +
+        "to toggle the relay, change the URL, keep offline downloads direct, and restart YouTube. " +
+        "Streaming and images stay direct. Leave the relay URL empty to disable; no relay is bundled, for your privacy.",
     default = false,
 ) {
     compatibleWith(COMPATIBILITY_YOUTUBE)
@@ -79,9 +101,9 @@ val bypassWithheldPatch = patch(
         key = "apiRelayUrl",
         default = "",
         title = "Serverless API relay URL (no VPN)",
-        description = "HTTPS relay URL (e.g. your own Cloudflare Worker) that forwards " +
-            "Innertube API requests from another country. Keep it private. " +
-            "Leave empty to disable.",
+        description = "Optional HTTPS relay URL (e.g. your own Cloudflare Worker) baked in as the " +
+            "initial default. You can enable/disable or change it anytime inside YouTube Settings. " +
+            "Keep it private. Leave empty to disable by default.",
     )
 
     execute {
@@ -123,6 +145,109 @@ val bypassWithheldPatch = patch(
 
         check(hooked > 0) {
             "No Cronet request builder constructor found in this YouTube build"
+        }
+
+        // Register our non-exported settings activity without touching GoogleApiActivity,
+        // so we do not conflict with official Morphe patches.
+        var manifestPackage = COMPATIBILITY_YOUTUBE.packageName
+        var appClassDescriptor: String? = null
+        resourceXml("AndroidManifest.xml").use { manifest ->
+            manifest.root.attribute("package")?.takeIf { it.isNotBlank() }?.let {
+                manifestPackage = it
+            }
+            val application = manifest.elements("application").first()
+            appClassDescriptor = resolveApplicationDescriptor(
+                manifestPackage,
+                application.attribute("android:name"),
+            )
+
+            val alreadyRegistered = application.children("activity").any {
+                it.attribute("android:name") == SETTINGS_ACTIVITY_CLASS
+            }
+            if (!alreadyRegistered) {
+                application.appendChild("activity") {
+                    setAttribute("android:name", SETTINGS_ACTIVITY_CLASS)
+                    setAttribute("android:label", "Country withheld bypass")
+                    setAttribute("android:exported", "false")
+                    setAttribute("android:configChanges", "orientation|screenSize|keyboardHidden")
+                    setAttribute("android:theme", "@android:style/Theme.Material.NoActionBar")
+                }
+            }
+        }
+
+        // Initialize SharedPreferences early in Application.onCreate() when available.
+        // WithheldRelay also falls back to ActivityThread.currentApplication().
+        var currentType = appClassDescriptor
+        val visited = mutableSetOf<String>()
+        while (currentType != null && currentType != "Landroid/app/Application;" && visited.add(currentType)) {
+            val classDef = classDefByOrNull(currentType) ?: break
+            val hasConcreteOnCreate = classDef.methods.any {
+                it.name == "onCreate" &&
+                    it.parameterTypes.isEmpty() &&
+                    it.returnType == "V" &&
+                    it.implementation != null
+            }
+            if (hasConcreteOnCreate) {
+                val onCreate = mutableClassDefBy(classDef).methods.first {
+                    it.name == "onCreate" &&
+                        it.parameterTypes.isEmpty() &&
+                        it.returnType == "V"
+                }
+                onCreate.addInstructions(
+                    0,
+                    "invoke-static { p0 }, $EXTENSION_CLASS->init(Landroid/content/Context;)V",
+                )
+                break
+            }
+            currentType = classDef.superclass
+        }
+    }
+
+    finalize {
+        // Read the final manifest package here so clones / renamed packages work automatically.
+        var targetPackage = COMPATIBILITY_YOUTUBE.packageName
+        resourceXml("AndroidManifest.xml").use { manifest ->
+            manifest.root.attribute("package")?.takeIf { it.isNotBlank() }?.let {
+                targetPackage = it
+            }
+        }
+
+        fun app.morphe.patcher.xml.XmlElement.addWithheldPreference(index: Int) {
+            insertChild(index, "Preference") {
+                setAttribute("android:key", SETTINGS_PREF_KEY)
+                setAttribute("android:title", "Country withheld bypass")
+                setAttribute("android:summary", "Toggle relay, edit URL, offline downloads bypass")
+                appendChild("intent") {
+                    setAttribute("android:targetPackage", targetPackage)
+                    setAttribute("android:targetClass", SETTINGS_ACTIVITY_CLASS)
+                }
+            }
+        }
+
+        var modified = false
+
+        resourceXmlOrNull("res/xml/settings_fragment.xml")?.use { xml ->
+            if (xml.elementByAttributeOrNull("android:key", SETTINGS_PREF_KEY) == null) {
+                xml.elements("PreferenceScreen").first().addWithheldPreference(0)
+            }
+            modified = true
+        }
+
+        resourceXmlOrNull("res/xml/settings_fragment_cairo.xml")?.use { xml ->
+            if (xml.elementByAttributeOrNull("android:key", SETTINGS_PREF_KEY) == null) {
+                xml.elements("PreferenceScreen").first().insertChild(0, "PreferenceCategory") {
+                    setAttribute("android:key", SETTINGS_CATEGORY_KEY)
+                    setAttribute("android:title", "Country withheld bypass")
+                    addWithheldPreference(0)
+                }
+            }
+            modified = true
+        }
+
+        if (!modified) {
+            throw PatchException(
+                "Neither res/xml/settings_fragment.xml nor res/xml/settings_fragment_cairo.xml found"
+            )
         }
     }
 }
