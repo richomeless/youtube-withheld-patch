@@ -1,3 +1,9 @@
+## [1.0.1-dev.2](https://github.com/richomeless/youtube-withheld-patch/compare/v1.0.1-dev.1...v1.0.1-dev.2) (2026-12-31)
+
+### 🐛 Bug Fixes
+
+* **YouTube:** relaunch app via separate restart helper process ([7a77e97](https://github.com/richomeless/youtube-withheld-patch/commit/7a77e975194803b07bf860d9f16c83f07762ed44))
+
 ## [1.0.1-dev.1](https://github.com/richomeless/youtube-withheld-patch/compare/v1.0.0...v1.0.1-dev.1) (2026-12-30)
 
 ### 🐛 Bug Fixes
