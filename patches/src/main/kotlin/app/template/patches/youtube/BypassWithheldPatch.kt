@@ -22,6 +22,9 @@ private const val EXTENSION_CLASS =
 private const val SETTINGS_ACTIVITY_CLASS =
     "app.template.extension.ytwithheld.WithheldSettingsActivity"
 
+private const val RESTART_ACTIVITY_CLASS =
+    "app.template.extension.ytwithheld.WithheldRestartActivity"
+
 private const val SETTINGS_PREF_KEY = "yt_withheld_settings"
 private const val SETTINGS_CATEGORY_KEY = "yt_withheld_settings_category"
 
@@ -171,6 +174,19 @@ val bypassWithheldPatch = patch(
                     setAttribute("android:exported", "false")
                     setAttribute("android:configChanges", "orientation|screenSize|keyboardHidden")
                     setAttribute("android:theme", "@android:style/Theme.Material.NoActionBar")
+                }
+            }
+
+            val restartRegistered = application.children("activity").any {
+                it.attribute("android:name") == RESTART_ACTIVITY_CLASS
+            }
+            if (!restartRegistered) {
+                application.appendChild("activity") {
+                    setAttribute("android:name", RESTART_ACTIVITY_CLASS)
+                    setAttribute("android:exported", "false")
+                    setAttribute("android:excludeFromRecents", "true")
+                    setAttribute("android:process", ":ytwithheld_restart")
+                    setAttribute("android:theme", "@android:style/Theme.Translucent.NoTitleBar")
                 }
             }
         }

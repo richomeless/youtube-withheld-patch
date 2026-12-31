@@ -8,8 +8,6 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
-import android.os.Handler;
-import android.os.Looper;
 import android.os.Process;
 import android.text.InputType;
 import android.util.TypedValue;
@@ -614,15 +612,12 @@ public final class WithheldSettingsActivity extends Activity {
     }
 
     private void restartApp() {
-        Intent launch = getPackageManager().getLaunchIntentForPackage(getPackageName());
-        if (launch != null) {
-            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-            startActivity(launch);
-        }
-        new Handler(Looper.getMainLooper()).postDelayed(() -> {
-            Process.killProcess(Process.myPid());
-            System.exit(0);
-        }, 150);
+        Intent restart = new Intent(this, WithheldRestartActivity.class);
+        restart.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        restart.putExtra(WithheldRestartActivity.EXTRA_MAIN_PID, Process.myPid());
+        startActivity(restart);
+        overridePendingTransition(0, 0);
+        finish();
     }
 
     private void refreshLog() {
